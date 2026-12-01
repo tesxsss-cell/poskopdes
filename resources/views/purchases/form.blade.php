@@ -1,10 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Buat Penerimaan Barang')
+@section('title', $purchase ? 'Edit Draft Penerimaan' : 'Buat Penerimaan Barang')
 
 @section('content')
-    <form method="POST" action="{{ route('purchases.store') }}" class="space-y-4">
+    <form method="POST" action="{{ $purchase ? route('purchases.update', $purchase) : route('purchases.store') }}" class="space-y-4">
         @csrf
+        @if ($purchase) @method('PUT') @endif
 
         <div class="rounded-xl bg-white p-6 shadow">
             <h1 class="text-lg font-semibold text-slate-900">Dokumen penerimaan barang</h1>
@@ -17,7 +18,7 @@
                     <select id="field-1" name="supplier_id" required
                         class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2">
                         @foreach ($suppliers as $supplier)
-                            <option value="{{ $supplier->id }}" @selected(old('supplier_id') == $supplier->id)>{{ $supplier->name }}</option>
+                            <option value="{{ $supplier->id }}" @selected(old('supplier_id', $purchase?->supplier_id) == $supplier->id)>{{ $supplier->name }}</option>
                         @endforeach
                     </select>
                 </div>
@@ -25,14 +26,14 @@
                 <div>
                     <label class="block text-sm font-medium text-slate-700" for="field-2">Tanggal penerimaan</label>
                     <input id="field-2" name="purchase_date" type="date" required
-                        value="{{ old('purchase_date', now()->toDateString()) }}"
+                        value="{{ old('purchase_date', $purchase?->purchase_date?->format('Y-m-d') ?? now()->toDateString()) }}"
                         class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2">
                 </div>
             </div>
 
             <div class="mt-4">
                 <label class="block text-sm font-medium text-slate-700" for="field-3">Catatan</label>
-                <input id="field-3" name="note" value="{{ old('note') }}"
+                <input id="field-3" name="note" value="{{ old('note', $purchase?->note) }}"
                     class="mt-1 w-full rounded-md border border-slate-300 px-3 py-2">
             </div>
         </div>
@@ -115,13 +116,19 @@
             document.getElementById('total').textContent = rupiah(total);
         }
 
-        function tambahBaris() {
+        function tambahBaris(item = null) {
             const html = document.getElementById('template-baris').innerHTML.replaceAll('__i__', indeks++);
             tbody.insertAdjacentHTML('beforeend', html);
+            if (item) {
+                const row = tbody.lastElementChild;
+                row.querySelector('select').value = item.product_id;
+                row.querySelector('[data-qty]').value = item.quantity;
+                row.querySelector('[data-cost]').value = item.unit_cost;
+            }
             hitungTotal();
         }
 
-        document.getElementById('tambah-baris').addEventListener('click', tambahBaris);
+        document.getElementById('tambah-baris').addEventListener('click', () => tambahBaris());
         tbody.addEventListener('input', hitungTotal);
         tbody.addEventListener('click', (event) => {
             if (event.target.dataset.hapus !== undefined) {
@@ -130,9 +137,11 @@
             }
         });
 
-        tambahBaris();
+        const existingItems = Object.values(@json(old('items', $purchase ? $purchase->items->toArray() : []))); 
+        if (existingItems.length) existingItems.forEach(tambahBaris);
+        else tambahBaris();
         const produkAwal = @json(request('product_id'));
-        if (produkAwal) {
+        if (produkAwal && !existingItems.length) {
             tbody.querySelector('select').value = produkAwal;
             tbody.querySelector('[data-qty]').value = @json(request('quantity', 1));
             hitungTotal();

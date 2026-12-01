@@ -10,15 +10,32 @@
         </div>
         <div class="flex items-center gap-2">
             @if ($purchase->isDraft())
+                <a href="{{ route('purchases.edit', $purchase) }}" class="rounded-md bg-slate-200 px-4 py-2 text-sm">Edit draft</a>
                 <form method="POST" action="{{ route('purchases.post', $purchase) }}"
                       data-admin-confirm data-title="Posting penerimaan?" data-message="Stok akan bertambah dan HPP rata-rata diperbarui setelah dokumen diposting." data-item="{{ $purchase->code }}" data-confirm-label="Ya, posting" data-tone="primary">
                     @csrf
+                    @if (count($priceWarnings))
+                        <input type="hidden" name="price_warning_hash" value="{{ $priceWarningHash }}">
+                        <label class="mr-2 text-sm text-red-700"><input type="checkbox" name="confirm_price" value="1" required> Saya menyetujui harga beli yang melebihi harga jual di bawah</label>
+                    @endif
                     <button type="button" data-admin-confirm-trigger class="rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">Posting ke stok</button>
                 </form>
             @endif
             <a href="{{ route('purchases.index') }}" class="text-sm text-slate-600 hover:underline">Kembali</a>
         </div>
     </div>
+
+    @if ($purchase->isDraft() && count($priceWarnings))
+        <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
+            <strong>Harga beli melebihi harga jual:</strong>
+            <ul class="list-disc pl-5">
+                @foreach ($priceWarnings as $warning)
+                    <li>{{ $warning['name'] }}: beli Rp {{ number_format((float) $warning['unit_cost'], 2, ',', '.') }}, jual Rp {{ number_format((float) $warning['sell_price'], 2, ',', '.') }}</li>
+                @endforeach
+            </ul>
+            Periksa angka atau konfirmasi sebelum posting.
+        </div>
+    @endif
 
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-xl bg-white p-4 shadow">

@@ -9,12 +9,26 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use RuntimeException;
 
 class SaleService
 {
     public function __construct(private readonly InventoryService $inventory) {}
+
+    /** Dipanggil dalam transaksi; satu counter global per hari menghindari duplikasi. */
+    private function nextInvoiceNumber(): string
+    {
+        $day = now()->format('ymd');
+        DB::table('invoice_sequences')->insertOrIgnore(['day' => $day, 'last_number' => 0]);
+        $row = DB::table('invoice_sequences')->where('day', $day)->lockForUpdate()->first();
+        $number = (int) $row->last_number;
+        do {
+            $number++;
+            $invoice = 'INV-'.$day.'-'.str_pad((string) $number, 3, '0', STR_PAD_LEFT);
+        } while (Sale::where('invoice_no', $invoice)->exists());
+        DB::table('invoice_sequences')->where('day', $day)->update(['last_number' => $number]);
+        return $invoice;
+    }
 
     public function checkout(array $payload): Sale
     {
@@ -45,7 +59,7 @@ class SaleService
             $method = PaymentMethod::from($payload['payment_method']);
             $sale = Sale::create([
                 'client_uuid' => $uuid, 'request_hash' => $hash,
-                'invoice_no' => 'INV-'.now()->format('ymd').'-'.strtoupper((string) Str::ulid()),
+                'invoice_no' => $this->nextInvoiceNumber(),
                 'branch_id' => $user->branch_id, 'user_id' => $user->id, 'cashier_shift_id' => $shift->id,
                 'customer_name' => $payload['customer_name'] ?? null, 'sold_at' => now(),
                 'payment_method' => $method, 'discount' => 0, 'status' => SaleStatus::Selesai, 'note' => $payload['note'] ?? null,

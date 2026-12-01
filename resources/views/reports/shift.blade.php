@@ -19,6 +19,21 @@
         <button class="rounded-md bg-brand-700 hover:bg-brand-800 px-4 py-2 text-sm font-medium text-white">Terapkan</button>
     </form>
 
+    <section class="mb-6 rounded-xl bg-white p-4 shadow" aria-label="Shift aktif">
+        <h2 class="mb-2 font-semibold">Shift aktif saat ini</h2>
+        <p class="mb-3 text-xs text-slate-500">Ditampilkan terlepas dari rentang tanggal di bawah.</p>
+        <div class="overflow-x-auto"><table class="w-full text-sm">
+            <thead><tr><th class="text-left">Kasir</th><th class="text-left">Dibuka</th><th class="text-right">Kas awal</th><th class="text-right">Kas sistem</th></tr></thead>
+            <tbody>
+            @forelse ($activeShifts as $shift)
+                <tr><td class="py-2">{{ $shift->user->name ?? '-' }}</td><td>{{ $shift->opened_at?->format('d M Y H:i') }}</td><td class="text-right">Rp {{ number_format((float) $shift->opening_cash, 0, ',', '.') }}</td><td class="text-right">Rp {{ number_format((float) $shift->expected_cash, 0, ',', '.') }}</td></tr>
+            @empty
+                <tr><td colspan="4" class="py-3 text-slate-400">Tidak ada shift aktif.</td></tr>
+            @endforelse
+            </tbody>
+        </table></div>
+    </section>
+    <h2 class="mb-2 font-semibold">Riwayat sesuai tanggal buka</h2>
     <div class="overflow-x-auto rounded-xl bg-white shadow">
         @php($tableRows=\App\Support\TablePage::make($shifts))
 <table data-server-table class="w-full text-sm">

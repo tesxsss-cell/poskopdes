@@ -41,12 +41,24 @@ class PurchaseController extends Controller
             'suppliers' => Supplier::query()->where('is_active', true)->orderBy('name')->get(),
             'branches' => collect([$request->user()->branch]),
             'products' => Product::query()->active()->orderBy('name')->get(['id', 'sku', 'name', 'unit']),
+            'purchase' => null,
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
-        $data = $request->validate([
+        $data = $this->validatePurchase($request);
+
+        $data['branch_id'] = $request->user()->branch_id;
+        $purchase = $this->purchases->create($data, $data['items'], $request->user()->id);
+
+        return redirect()->route('purchases.show', $purchase)
+            ->with('status', "Dokumen {$purchase->code} tersimpan sebagai draft. Posting untuk menambah stok.");
+    }
+
+    private function validatePurchase(Request $request): array
+    {
+        return $request->validate([
             'supplier_id' => ['required', 'integer', 'exists:suppliers,id'],
 
             'purchase_date' => ['required', 'date'],
@@ -57,19 +69,43 @@ class PurchaseController extends Controller
             'items.*.unit_cost' => ['required', 'numeric', 'min:0', 'max:999999999'],
         ]);
 
-        $data['branch_id'] = $request->user()->branch_id;
-        $purchase = $this->purchases->create($data, $data['items'], $request->user()->id);
+    }
 
-        return redirect()->route('purchases.show', $purchase)
-            ->with('status', "Dokumen {$purchase->code} tersimpan sebagai draft. Posting untuk menambah stok.");
+    public function edit(Request $request, Purchase $purchase): View
+    {
+        abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
+        abort_unless($purchase->isDraft(), 403, 'Hanya draft yang dapat diedit.');
+        return view('purchases.form', [
+            'purchase' => $purchase->load('items'),
+            'suppliers' => Supplier::query()->where('is_active', true)->orWhere('id', $purchase->supplier_id)->orderBy('name')->get(),
+            'products' => Product::withTrashed()->where(function ($q) use ($purchase) {
+                $q->where('is_active', true)->whereNull('deleted_at')->orWhereIn('id', $purchase->items->pluck('product_id'));
+            })->orderBy('name')->get(['id', 'sku', 'name', 'unit']),
+        ]);
+    }
+
+    public function update(Request $request, Purchase $purchase): RedirectResponse
+    {
+        abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
+        $data = $this->validatePurchase($request);
+        try {
+            $this->purchases->updateDraft($purchase, $data, $data['items']);
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->withErrors(['status' => $e->getMessage()]);
+        }
+        return redirect()->route('purchases.show', $purchase)->with('status', 'Draft berhasil diperbarui.');
     }
 
     public function show(Request $request, Purchase $purchase): View
     {
         abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
 
+        $purchase->load(['items.product', 'supplier', 'branch', 'user']);
+        $warnings = $this->purchases->priceWarnings($purchase);
         return view('purchases.show', [
-            'purchase' => $purchase->load(['items.product', 'supplier', 'branch', 'user']),
+            'purchase' => $purchase,
+            'priceWarnings' => $warnings,
+            'priceWarningHash' => hash('sha256', json_encode($warnings, JSON_THROW_ON_ERROR)),
         ]);
     }
 
@@ -78,7 +114,7 @@ class PurchaseController extends Controller
     {
         abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
         try {
-            $this->purchases->post($purchase, $request->user()->id);
+            $this->purchases->post($purchase, $request->user()->id, $request->boolean('confirm_price') ? $request->input('price_warning_hash') : null);
         } catch (Throwable $e) {
             return back()->withErrors(['status' => $e->getMessage()]);
         }

@@ -100,6 +100,7 @@ class ReportController extends Controller
         return view('reports.shift', [
             ...$this->shared($request, $from, $to, $branchId),
             'shifts' => $this->reports->shiftRecap($branchId, $from, $to),
+            'activeShifts' => \App\Models\CashierShift::with(['user:id,name', 'branch:id,name'])->where('branch_id', $branchId)->where('status', 'dibuka')->orderByDesc('opened_at')->get(),
         ]);
     }
 
