@@ -10,6 +10,7 @@ use App\Models\Stock;
 use App\Models\StockMovement;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * HF-06 Dasbor & Pelaporan.
@@ -39,6 +40,9 @@ class ReportService
             ->whereHas('sale', fn ($q) => $q->completed()->forBranch($branchId)->between($from, $to))
             ->sum('quantity');
 
+        $adjustment = (float) DB::table('purchase_corrections')
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->whereDate('created_at', '>=', $from)->whereDate('created_at', '<=', $to)->sum('cogs_adjustment');
         $transactions = (int) ($sales->transactions ?? 0);
         $revenue = (float) ($sales->revenue ?? 0);
 
@@ -46,8 +50,10 @@ class ReportService
             'transactions' => $transactions,
             'items_sold' => $itemsSold,
             'revenue' => $revenue,
-            'cogs' => (float) ($sales->cogs ?? 0),
-            'gross_profit' => (float) ($sales->gross_profit ?? 0),
+            'sales_cogs' => (float) ($sales->cogs ?? 0),
+            'cogs_adjustment' => $adjustment,
+            'cogs' => round((float) ($sales->cogs ?? 0) + $adjustment, 2),
+            'gross_profit' => round((float) ($sales->gross_profit ?? 0) - $adjustment, 2),
             'average_transaction' => $transactions > 0 ? round($revenue / $transactions, 2) : 0.0,
         ];
     }
@@ -55,18 +61,25 @@ class ReportService
     /** Deret harian untuk grafik laba/rugi. */
     public function dailySeries(?int $branchId, string $from, string $to): Collection
     {
-        return Sale::query()
-            ->completed()
-            ->forBranch($branchId)
-            ->between($from, $to)
-            ->selectRaw('date(sold_at) as tanggal')
-            ->selectRaw('COUNT(*) as transaksi')
+        $sales = Sale::query()->completed()->forBranch($branchId)->between($from, $to)
+            ->selectRaw('date(sold_at) as tanggal')->selectRaw('COUNT(*) as transaksi')
             ->selectRaw('COALESCE(SUM(total), 0) as penjualan')
             ->selectRaw('COALESCE(SUM(cogs_total), 0) as hpp')
             ->selectRaw('COALESCE(SUM(gross_profit), 0) as laba_kotor')
-            ->groupBy('tanggal')
-            ->orderBy('tanggal')
-            ->get();
+            ->groupBy('tanggal')->get();
+        $rows = collect($sales->all())->keyBy('tanggal');
+        $corrections = DB::table('purchase_corrections')
+            ->when($branchId, fn ($q) => $q->where('branch_id', $branchId))
+            ->whereDate('created_at', '>=', $from)->whereDate('created_at', '<=', $to)
+            ->selectRaw('date(created_at) as tanggal')->selectRaw('SUM(cogs_adjustment) as adjustment')
+            ->groupBy('tanggal')->get();
+        foreach ($corrections as $correction) {
+            $row = $rows->get($correction->tanggal) ?? (object) ['tanggal' => $correction->tanggal, 'transaksi' => 0, 'penjualan' => 0, 'hpp' => 0, 'laba_kotor' => 0];
+            $row->hpp = round((float) $row->hpp + (float) $correction->adjustment, 2);
+            $row->laba_kotor = round((float) $row->laba_kotor - (float) $correction->adjustment, 2);
+            $rows->put($correction->tanggal, $row);
+        }
+        return $rows->sortKeys()->values();
     }
 
     /** Rekap per bulan dalam satu tahun (dikelompokkan di PHP agar aman untuk MySQL & SQLite). */

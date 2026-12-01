@@ -30,7 +30,7 @@
                 <dd class="font-medium">Rp {{ number_format($summary['revenue'], 0, ',', '.') }}</dd>
             </div>
             <div class="flex justify-between border-b border-slate-100 pb-2">
-                <dt class="text-slate-500">Harga pokok penjualan (rata-rata bergerak)</dt>
+                <dt class="text-slate-500">Harga pokok penjualan termasuk penyesuaian</dt>
                 <dd class="font-medium text-red-700">(Rp {{ number_format($summary['cogs'], 0, ',', '.') }})</dd>
             </div>
             <div class="flex justify-between border-b border-slate-100 pb-2">
@@ -50,7 +50,7 @@
 
     <div class="rounded-xl bg-white p-6 shadow">
         <h2 class="mb-3 font-semibold">Rincian harian</h2>
-        <p class="mb-3 text-sm text-slate-500">Laba kotor = penjualan − HPP. Belum dikurangi biaya operasional, penyusutan, dan pajak; bukan SHU.</p>
+        <p class="mb-3 text-sm text-slate-500">Penyesuaian HPP periode ini: Rp {{ number_format($summary['cogs_adjustment'], 0, ',', '.') }}. Laba kotor = penjualan − HPP termasuk penyesuaian. Belum dikurangi biaya operasional, penyusutan, dan pajak; bukan SHU.</p>
         <div class="overflow-x-auto">@php($tableRows=\App\Support\TablePage::make($series))
 <table data-server-table class="w-full text-left text-sm"><thead><tr><th>Tanggal</th><th>Penjualan</th><th>HPP</th><th>Laba kotor</th></tr></thead><tbody>
         @forelse($tableRows as $row)<tr class="border-t"><td class="py-3">{{ $row->tanggal }}</td><td>Rp {{ number_format((float)$row->penjualan,0,',','.') }}</td><td>Rp {{ number_format((float)$row->hpp,0,',','.') }}</td><td>Rp {{ number_format((float)$row->laba_kotor,0,',','.') }}</td></tr>

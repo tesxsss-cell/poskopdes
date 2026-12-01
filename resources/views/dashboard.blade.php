@@ -15,7 +15,7 @@
             type="submit">Terapkan</button>
     </form>
     <div class="metric-grid">
-        @foreach ([['Penjualan', $summary['revenue'], 'receipt', 'Transaksi selesai pada periode ini'], ['Harga pokok penjualan', $summary['cogs'], 'box', 'Menggunakan Moving Average'], ['Laba kotor', $summary['gross_profit'], 'chart', 'Penjualan dikurangi HPP'], ['Nilai persediaan', $inventoryValue, 'layers', 'Nilai stok toko saat ini']] as [$label, $value, $icon, $note])
+        @foreach ([['Penjualan', $summary['revenue'], 'receipt', 'Transaksi selesai pada periode ini'], ['HPP termasuk penyesuaian', $summary['cogs'], 'box', 'Penyesuaian HPP periode ini: Rp '.number_format($summary['cogs_adjustment'], 0, ',', '.')], ['Laba kotor', $summary['gross_profit'], 'chart', 'Penjualan dikurangi HPP'], ['Nilai persediaan', $inventoryValue, 'layers', 'Nilai stok toko saat ini']] as [$label, $value, $icon, $note])
             <section class="metric-card">
                 <div class="metric-top"><span>{{ $label }}</span><span class="metric-icon"><x-icon
                             name="{{ $icon }}" /></span></div><strong class="metric-value">Rp

@@ -26,6 +26,7 @@
     </div>
 
     @if ($purchase->status === \App\Enums\PurchaseStatus::Posted)
+        <div class="mb-4"><a href="{{ route('purchases.correction.form', $purchase) }}" class="rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white">Koreksi penerimaan</a></div>
         <section class="mb-4 rounded-xl bg-white p-4 shadow">
             <h2 class="font-semibold">Batalkan posting agar dapat diedit</h2>
             <p class="my-2 text-sm text-slate-600">Stok penerimaan dikurangi, HPP kembali ke nilai sebelum posting, dan dokumen menjadi draft. Pembatalan ditolak jika ada pergerakan stok setelah penerimaan.</p>
@@ -51,6 +52,19 @@
         </div>
     @endif
 
+    @if ($corrections->isNotEmpty())
+        <section class="mb-4 rounded-xl bg-white p-4 shadow">
+            <h2 class="font-semibold">Dokumen koreksi</h2>
+            @foreach ($corrections as $correction)
+                @php($detail = json_decode($correction->calculation_snapshot, true))
+                <div class="mt-3 border-t pt-3 text-sm">
+                    <strong>{{ $correction->code }}</strong> · {{ $correction->created_at }} · {{ $correction->actor_name }}<br>
+                    {{ $detail['product_name'] }}: {{ $correction->old_quantity }} × Rp {{ number_format((float) $correction->old_unit_cost, 2, ',', '.') }} → {{ $correction->new_quantity }} × Rp {{ number_format((float) $correction->new_unit_cost, 2, ',', '.') }}<br>
+                    Alasan: {{ $correction->reason }} · Penyesuaian HPP periode koreksi: Rp {{ number_format((float) $correction->cogs_adjustment, 2, ',', '.') }}
+                </div>
+            @endforeach
+        </section>
+    @endif
     @if ($unpostHistory->isNotEmpty())
         <section class="mb-4 rounded-xl bg-white p-4 shadow">
             <h2 class="font-semibold">Riwayat pembatalan posting</h2>

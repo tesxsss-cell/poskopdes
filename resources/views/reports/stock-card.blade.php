@@ -76,10 +76,10 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-right text-emerald-700">
-                                {{ $movement->type->isIncoming() ? number_format(abs((int) $movement->quantity), 0, ',', '.') : '' }}
+                                {{ $movement->quantity > 0 ? number_format((int) $movement->quantity, 0, ',', '.') : '' }}
                             </td>
                             <td class="px-4 py-3 text-right text-red-700">
-                                {{ $movement->type->isIncoming() ? '' : number_format(abs((int) $movement->quantity), 0, ',', '.') }}
+                                {{ $movement->quantity < 0 ? number_format(abs((int) $movement->quantity), 0, ',', '.') : '' }}
                             </td>
                             <td class="px-4 py-3 text-right font-medium">{{ number_format((int) $movement->balance_after, 0, ',', '.') }}</td>
                             <td class="px-4 py-3 text-right text-slate-500">Rp {{ number_format((float) $movement->cost_total, 0, ',', '.') }}</td>

@@ -27,7 +27,7 @@
             <p class="mt-1 text-xl font-semibold">Rp {{ number_format($totalPenjualan, 0, ',', '.') }}</p>
         </div>
         <div class="rounded-xl bg-white p-4 shadow">
-            <p class="text-xs text-slate-500">Total HPP (rata-rata bergerak)</p>
+            <p class="text-xs text-slate-500">Total HPP termasuk penyesuaian</p>
             <p class="mt-1 text-xl font-semibold">Rp {{ number_format((float) $series->sum('hpp'), 0, ',', '.') }}</p>
         </div>
         <div class="rounded-xl bg-white p-4 shadow">
@@ -61,7 +61,7 @@
                     <th class="px-4 py-3">Bulan</th>
                     <th class="px-4 py-3 text-right">Transaksi</th>
                     <th class="px-4 py-3 text-right">Penjualan</th>
-                    <th class="px-4 py-3 text-right">HPP (rata-rata bergerak)</th>
+                    <th class="px-4 py-3 text-right">HPP termasuk penyesuaian</th>
                     <th class="px-4 py-3 text-right">Laba kotor</th>
                     <th class="px-4 py-3 text-right">Marjin</th>
                 </tr>

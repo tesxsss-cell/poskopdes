@@ -43,7 +43,7 @@
                         <th class="px-4 py-3">Tanggal</th>
                         <th class="px-4 py-3 text-right">Transaksi</th>
                         <th class="px-4 py-3 text-right">Penjualan</th>
-                        <th class="px-4 py-3 text-right">HPP (rata-rata bergerak)</th>
+                        <th class="px-4 py-3 text-right">HPP termasuk penyesuaian</th>
                         <th class="px-4 py-3 text-right">Laba kotor</th>
                     </tr>
                 </thead>
@@ -79,7 +79,7 @@
                         </div>
                         <p class="mt-1 text-xs text-slate-400">
                             Rp {{ number_format((float) $produk->nilai_penjualan, 0, ',', '.') }} &middot;
-                            laba Rp {{ number_format((float) $produk->laba_kotor, 0, ',', '.') }}
+                            laba penjualan (tanpa penyesuaian) Rp {{ number_format((float) $produk->laba_kotor, 0, ',', '.') }}
                         </p>
                     </div>
                 @empty

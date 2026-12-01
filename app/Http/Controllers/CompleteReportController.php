@@ -60,6 +60,9 @@ class CompleteReportController extends Controller
             ->select('sale_items.product_id')->selectRaw('SUM(sale_items.subtotal) AS revenue')
             ->selectRaw('SUM(sale_items.cogs_total) AS cogs')->selectRaw('SUM(sale_items.gross_profit) AS gross_profit')
             ->groupBy('sale_items.product_id');
+        $adjustments = DB::table('purchase_corrections')->where('branch_id', $branchId)
+            ->whereDate('created_at', '>=', $from)->whereDate('created_at', '<=', $to)
+            ->select('product_id')->selectRaw('SUM(cogs_adjustment) AS cogs_adjustment')->groupBy('product_id');
         $products = DB::table('products')
             ->leftJoin('categories', 'categories.id', '=', 'products.category_id')
             ->leftJoin('stocks', function ($join) use ($branchId) {
@@ -67,10 +70,11 @@ class CompleteReportController extends Controller
             })
             ->leftJoinSub($movements, 'movements', 'movements.product_id', '=', 'products.id')
             ->leftJoinSub($sold, 'sold', 'sold.product_id', '=', 'products.id')
+            ->leftJoinSub($adjustments, 'adjustments', 'adjustments.product_id', '=', 'products.id')
             ->select('products.id', 'products.sku', 'products.barcode', 'products.name', 'products.unit',
                 'products.sell_price', 'products.is_active', 'products.deleted_at', 'categories.name AS category')
             ->selectRaw('COALESCE(stocks.quantity, 0) AS stock_now, COALESCE(movements.qty_in, 0) AS qty_in, COALESCE(movements.qty_out, 0) AS qty_out')
-            ->selectRaw('COALESCE(sold.revenue, 0) AS revenue, COALESCE(sold.cogs, 0) AS cogs, COALESCE(sold.gross_profit, 0) AS gross_profit')
+            ->selectRaw('COALESCE(sold.revenue, 0) AS revenue, COALESCE(sold.cogs, 0) + COALESCE(adjustments.cogs_adjustment, 0) AS cogs, COALESCE(sold.gross_profit, 0) - COALESCE(adjustments.cogs_adjustment, 0) AS gross_profit')
             ->orderBy('products.name')->orderBy('products.id');
 
         return view('reports.complete', [

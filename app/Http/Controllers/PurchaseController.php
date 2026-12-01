@@ -6,6 +6,7 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Services\PurchaseService;
+use App\Services\PurchaseCorrectionService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -107,11 +108,55 @@ class PurchaseController extends Controller
             'purchase' => $purchase,
             'priceWarnings' => $warnings,
             'priceWarningHash' => hash('sha256', json_encode($warnings, JSON_THROW_ON_ERROR)),
+            'corrections' => DB::table('purchase_corrections')->join('users', 'users.id', '=', 'purchase_corrections.user_id')
+                ->where('purchase_corrections.purchase_id', $purchase->id)->orderByDesc('purchase_corrections.id')
+                ->get(['purchase_corrections.*', 'users.name as actor_name']),
             'unpostHistory' => DB::table('purchase_posting_cancellations')->join('users', 'users.id', '=', 'purchase_posting_cancellations.user_id')
                 ->where('purchase_posting_cancellations.purchase_id', $purchase->id)
                 ->orderByDesc('purchase_posting_cancellations.id')
                 ->get(['purchase_posting_cancellations.*', 'users.name as actor_name']),
         ]);
+    }
+
+    public function correctionForm(Request $request, Purchase $purchase): View
+    {
+        abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
+        abort_unless($purchase->status === \App\Enums\PurchaseStatus::Posted, 403);
+        return view('purchases.correction', ['purchase' => $purchase->load('items.product'), 'plan' => null, 'signature' => null]);
+    }
+
+    private function correctionData(Request $request): array
+    {
+        return $request->validate([
+            'item_id' => ['required', 'integer'], 'new_quantity' => ['required', 'integer', 'between:0,100000'],
+            'new_unit_cost' => ['required', 'numeric', 'between:0,999999999', 'regex:/^\d+(?:\.\d{1,2})?$/'],
+            'reason' => ['required', 'string', 'min:3', 'max:255'],
+        ]);
+    }
+
+    public function correctionPreview(Request $request, Purchase $purchase, PurchaseCorrectionService $service)
+    {
+        abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
+        $data = $this->correctionData($request);
+        try {
+            $plan = $service->plan($purchase, (int) $data['item_id'], (int) $data['new_quantity'], (float) $data['new_unit_cost'], $data['reason']);
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->withErrors(['correction' => $e->getMessage()]);
+        }
+        return view('purchases.correction', ['purchase' => $purchase->load('items.product'), 'plan' => $plan, 'signature' => $service->signature($plan)]);
+    }
+
+    public function correctionCommit(Request $request, Purchase $purchase, PurchaseCorrectionService $service): RedirectResponse
+    {
+        abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
+        $data = $this->correctionData($request);
+        $request->validate(['signature' => ['required', 'string', 'size:64'], 'confirm_apply' => ['accepted']]);
+        try {
+            $correction = $service->commit($purchase, (int) $data['item_id'], (int) $data['new_quantity'], (float) $data['new_unit_cost'], $data['reason'], $request->input('signature'), $request->user()->id, $request->boolean('confirm_high_price'));
+        } catch (\RuntimeException $e) {
+            return redirect()->route('purchases.correction.form', $purchase)->withInput()->withErrors(['correction' => $e->getMessage()]);
+        }
+        return redirect()->route('purchases.show', $purchase)->with('status', "Koreksi {$correction->code} tersimpan. Penyesuaian HPP dicatat pada periode ini.");
     }
 
     public function unpost(Request $request, Purchase $purchase): RedirectResponse

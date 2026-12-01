@@ -29,11 +29,11 @@
     <section aria-labelledby="ringkasan-heading" class="report-section">
         <h2 id="ringkasan-heading">Ringkasan periode</h2>
         <div class="report-metrics">
-            @foreach ([['Penjualan', $summary['revenue']], ['HPP barang terjual', $summary['cogs']], ['Laba kotor', $summary['gross_profit']], ['Biaya tercatat', $expenseTotal], ['Hasil setelah biaya tercatat', $summary['gross_profit'] - $expenseTotal]] as [$label, $amount])
+            @foreach ([['Penjualan', $summary['revenue']], ['HPP termasuk penyesuaian', $summary['cogs']], ['Laba kotor', $summary['gross_profit']], ['Biaya tercatat', $expenseTotal], ['Hasil setelah biaya tercatat', $summary['gross_profit'] - $expenseTotal]] as [$label, $amount])
                 <div class="report-metric"><span>{{ $label }}</span><strong>{{ $rupiah($amount) }}</strong></div>
             @endforeach
         </div>
-        <p class="report-explanation">{{ number_format($summary['transactions'], 0, ',', '.') }} transaksi selesai. Laba kotor = penjualan − HPP. Hasil setelah biaya tercatat = laba kotor − biaya tercatat.</p>
+        <p class="report-explanation">{{ number_format($summary['transactions'], 0, ',', '.') }} transaksi selesai. Penyesuaian HPP pada periode ini: {{ $rupiah($summary['cogs_adjustment']) }}. Laba kotor = penjualan − HPP termasuk penyesuaian. Hasil setelah biaya tercatat = laba kotor − biaya tercatat.</p>
     </section>
     <section class="report-section" aria-labelledby="produk-heading">
         <div class="report-section-heading"><div><h2 id="produk-heading">Barang dan pergerakan</h2><p>Barang masuk dan keluar sesuai periode. Stok dan harga jual menunjukkan kondisi saat laporan dibuka, bukan saldo historis akhir periode.</p></div></div>
@@ -47,13 +47,13 @@
     <section class="report-section" aria-labelledby="movement-heading">
         <h2 id="movement-heading">Rincian barang masuk dan keluar</h2><p>Nilai adalah biaya pergerakan yang tercatat. Saldo menunjukkan stok setelah pergerakan tersebut.</p>
         <div class="report-table-wrap table-container" tabindex="0" aria-label="Tabel pergerakan, dapat digeser ke samping"><table data-server-table class="report-table"><thead><tr><th>Waktu</th><th>Barang</th><th>Jenis</th><th>Jumlah</th><th>Saldo setelah</th><th>Nilai biaya</th><th>Petugas / Catatan</th></tr></thead><tbody>
-            @forelse ($movementRows as $movement)<tr><td>{{ \Illuminate\Support\Carbon::parse($movement->created_at)->format('d/m/Y H:i') }}</td><td>{{ $movement->sku }} · {{ $movement->name }}</td><td>{{ $movement->quantity > 0 ? 'Masuk' : 'Keluar' }}</td><td>{{ number_format(abs((int) $movement->quantity), 0, ',', '.') }} {{ $movement->unit }}</td><td>{{ number_format((int) $movement->balance_after, 0, ',', '.') }} {{ $movement->unit }}</td><td>{{ $movement->cost_total === null ? 'Belum tercatat' : $rupiah($movement->cost_total) }}</td><td>{{ $movement->user_name ?? 'Sistem' }}<br><span>{{ $movement->note ?? '—' }}</span></td></tr>
+            @forelse ($movementRows as $movement)<tr><td>{{ \Illuminate\Support\Carbon::parse($movement->created_at)->format('d/m/Y H:i') }}</td><td>{{ $movement->sku }} · {{ $movement->name }}</td><td>{{ $movement->type === 'koreksi_penerimaan' ? 'Koreksi penerimaan' : ($movement->quantity > 0 ? 'Masuk' : 'Keluar') }}</td><td>{{ number_format(abs((int) $movement->quantity), 0, ',', '.') }} {{ $movement->unit }}</td><td>{{ number_format((int) $movement->balance_after, 0, ',', '.') }} {{ $movement->unit }}</td><td>{{ $movement->cost_total === null ? 'Belum tercatat' : $rupiah($movement->cost_total) }}</td><td>{{ $movement->user_name ?? 'Sistem' }}<br><span>{{ $movement->note ?? '—' }}</span></td></tr>
             @empty<tr><td colspan="7">Belum ada pergerakan pada periode ini.</td></tr>@endforelse
         </tbody></table></div>
         @unless($print)<div class="report-pagination no-print">@include('components.pagination', ['paginator' => $movementRows])</div>@endunless
     </section>
     <section class="report-section" aria-labelledby="sales-heading">
-        <h2 id="sales-heading">Penjualan per hari</h2><p>Hanya transaksi yang telah selesai pada periode pilihan.</p>
+        <h2 id="sales-heading">Penjualan per hari</h2><p>Penjualan selesai dan penyesuaian HPP yang dicatat pada periode pilihan.</p>
         <div class="report-table-wrap table-container" tabindex="0" aria-label="Tabel laporan, dapat digeser ke samping"><table data-server-table class="report-table"><thead><tr><th>Tanggal</th><th>Transaksi</th><th>Penjualan</th><th>HPP</th><th>Laba kotor</th></tr></thead><tbody>
             @forelse ($series as $row)<tr><td>{{ \Illuminate\Support\Carbon::parse($row->tanggal)->format('d/m/Y') }}</td><td>{{ $row->transaksi }}</td><td>{{ $rupiah($row->penjualan) }}</td><td>{{ $rupiah($row->hpp) }}</td><td>{{ $rupiah($row->laba_kotor) }}</td></tr>
             @empty<tr><td colspan="5">Belum ada penjualan dalam periode ini.</td></tr>@endforelse
