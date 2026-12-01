@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Models\OperatingExpense;
-use App\Support\TablePage;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 use App\Services\ReportService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -34,6 +35,7 @@ class CompleteReportController extends Controller
         $summary = $reports->summary($branchId, $from, $to);
         $series = $reports->dailySeries($branchId, $from, $to);
         $expenseQuery = OperatingExpense::query()->where('branch_id', $branchId)->whereDate('expense_date', '>=', $from)->whereDate('expense_date', '<=', $to);
+        $hasExpenses = (clone $expenseQuery)->exists();
         $expenseTotal = (float) (clone $expenseQuery)->sum('amount');
         $expenseCategories = (clone $expenseQuery)->select('category')->selectRaw('SUM(amount) AS total')
             ->groupBy('category')->orderBy('category')->get();
@@ -79,12 +81,29 @@ class CompleteReportController extends Controller
 
         return view('reports.complete', [
             'from' => $from, 'to' => $to, 'month' => $data['bulan'] ?? '', 'print' => $print,
-            'summary' => $summary, 'series' => $print ? $series : TablePage::make($series, 'sales_page'), 'expenseTotal' => $expenseTotal, 'expenseCategories' => $expenseCategories,
-            'expenses' => $print ? $expenseRows->get() : $expenseRows->paginate(10, ['*'], 'expense_page')->withQueryString(),
-            'products' => $print ? $products->get() : $products->paginate(10, ['*'], 'product_page')->withQueryString(),
-            'movementRows' => $print ? $movementRows->get() : $movementRows->paginate(10, ['*'], 'movement_page')->withQueryString(),
+            'summary' => $summary, 'series' => $print ? $series : $this->paginateSeries($series, $request), 'expenseTotal' => $expenseTotal, 'hasExpenses' => $hasExpenses, 'expenseCategories' => $expenseCategories,
+            'expenses' => $print ? $expenseRows->get() : $this->paginateQuery($expenseRows, $request, 'expense_page', 'cost-heading'),
+            'products' => $print ? $products->get() : $this->paginateQuery($products, $request, 'product_page', 'produk-heading'),
+            'movementRows' => $print ? $movementRows->get() : $this->paginateQuery($movementRows, $request, 'movement_page', 'movement-heading'),
             'categories' => OperatingExpense::CATEGORIES,
             'branch' => $request->user()->branch,
         ]);
+    }
+
+    /** Clamp stale page links after filters or deletions reduce the result count. */
+    private function paginateQuery($query, Request $request, string $pageName, string $anchor): LengthAwarePaginator
+    {
+        $total = (clone $query)->getCountForPagination();
+        $lastPage = max(1, (int) ceil($total / 10));
+        $page = min($lastPage, max(1, (int) $request->query($pageName, 1)));
+        return $query->paginate(10, ['*'], $pageName, $page, $total)->withQueryString()->fragment($anchor);
+    }
+
+    private function paginateSeries(Collection $series, Request $request): LengthAwarePaginator
+    {
+        $lastPage = max(1, (int) ceil($series->count() / 10));
+        $page = min($lastPage, max(1, (int) $request->query('sales_page', 1)));
+        return (new LengthAwarePaginator($series->forPage($page, 10)->values(), $series->count(), 10, $page,
+            ['path' => $request->url(), 'pageName' => 'sales_page']))->withQueryString()->fragment('sales-heading');
     }
 }

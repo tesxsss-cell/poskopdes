@@ -10,7 +10,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="{{ asset('css/responsive-tables.css') }}">
     <link rel="stylesheet" href="{{ asset('css/cashier-pages.css') }}?v=shift-cash-4">
-    <link rel="stylesheet" href="{{ asset('css/complete-report.css') }}?v=rekap-2">
+    <link rel="stylesheet" href="{{ asset('css/complete-report.css') }}?v=rekap-3">
     <link rel="stylesheet" href="{{ asset('css/manager-actions.css') }}?v=1">
     <link rel="stylesheet" href="{{ asset('css/shell-controls.css') }}?v=1">
 </head>
