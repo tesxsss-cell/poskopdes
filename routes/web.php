@@ -48,6 +48,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         if (config('pos.increment', 4) >= 2) {
         Route::resource('penerimaan', PurchaseController::class)->parameters(['penerimaan' => 'purchase'])->names('purchases')->only(['index', 'create', 'store', 'show', 'edit', 'update']);
         Route::post('penerimaan/{purchase}/posting', [PurchaseController::class, 'post'])->name('purchases.post');
+        Route::post('penerimaan/{purchase}/batalkan-posting', [PurchaseController::class, 'unpost'])->name('purchases.unpost');
         Route::get('laporan/kartu-stok', [InventoryController::class, 'stockCard'])->name('reports.stock-card');
         }
         if (config('pos.increment', 4) >= 4) {

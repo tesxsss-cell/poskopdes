@@ -8,6 +8,7 @@ use App\Models\Supplier;
 use App\Services\PurchaseService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 use Throwable;
 
@@ -106,7 +107,23 @@ class PurchaseController extends Controller
             'purchase' => $purchase,
             'priceWarnings' => $warnings,
             'priceWarningHash' => hash('sha256', json_encode($warnings, JSON_THROW_ON_ERROR)),
+            'unpostHistory' => DB::table('purchase_posting_cancellations')->join('users', 'users.id', '=', 'purchase_posting_cancellations.user_id')
+                ->where('purchase_posting_cancellations.purchase_id', $purchase->id)
+                ->orderByDesc('purchase_posting_cancellations.id')
+                ->get(['purchase_posting_cancellations.*', 'users.name as actor_name']),
         ]);
+    }
+
+    public function unpost(Request $request, Purchase $purchase): RedirectResponse
+    {
+        abort_if($request->user()->branch_id !== $purchase->branch_id, 403);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:3', 'max:255']]);
+        try {
+            $this->purchases->unpost($purchase, $request->user()->id, $data['reason']);
+        } catch (\RuntimeException $e) {
+            return back()->withInput()->withErrors(['status' => $e->getMessage()]);
+        }
+        return redirect()->route('purchases.show', $purchase)->with('status', 'Posting dibatalkan. Dokumen kembali menjadi draft dan dapat diedit.');
     }
 
     /** Posting dokumen: stok bertambah & biaya rata-rata bergerak terbentuk. */

@@ -25,6 +25,20 @@
         </div>
     </div>
 
+    @if ($purchase->status === \App\Enums\PurchaseStatus::Posted)
+        <section class="mb-4 rounded-xl bg-white p-4 shadow">
+            <h2 class="font-semibold">Batalkan posting agar dapat diedit</h2>
+            <p class="my-2 text-sm text-slate-600">Stok penerimaan dikurangi, HPP kembali ke nilai sebelum posting, dan dokumen menjadi draft. Pembatalan ditolak jika ada pergerakan stok setelah penerimaan.</p>
+            <form method="POST" action="{{ route('purchases.unpost', $purchase) }}" data-admin-confirm
+                  data-title="Batalkan posting?" data-message="Stok akan langsung berkurang dan HPP dipulihkan. Dokumen kembali menjadi draft."
+                  data-item="{{ $purchase->code }}" data-confirm-label="Ya, batalkan posting" data-tone="danger">
+                @csrf
+                <label for="unpost-reason" class="block text-sm font-medium">Alasan pembatalan posting</label>
+                <input id="unpost-reason" name="reason" value="{{ old('reason') }}" required minlength="3" maxlength="255" class="my-2 w-full rounded border border-slate-300 px-3 py-2" placeholder="Contoh: salah input harga satuan">
+                <button type="button" data-admin-confirm-trigger class="rounded-md bg-red-700 px-4 py-2 text-sm font-medium text-white">Batalkan posting</button>
+            </form>
+        </section>
+    @endif
     @if ($purchase->isDraft() && count($priceWarnings))
         <div role="alert" class="mb-4 rounded-lg bg-red-50 p-4 text-sm text-red-800">
             <strong>Harga beli melebihi harga jual:</strong>
@@ -37,6 +51,24 @@
         </div>
     @endif
 
+    @if ($unpostHistory->isNotEmpty())
+        <section class="mb-4 rounded-xl bg-white p-4 shadow">
+            <h2 class="font-semibold">Riwayat pembatalan posting</h2>
+            @foreach ($unpostHistory as $entry)
+                @php($snapshot = json_decode($entry->snapshot, true))
+                <details class="mt-3 border-t pt-3 text-sm">
+                    <summary>{{ $entry->created_at }} · {{ $entry->actor_name }} · {{ $entry->reason }}</summary>
+                    <p>Versi diposting: {{ $snapshot['posted_at'] ?? '-' }} · Tanggal: {{ $snapshot['purchase_date'] ?? '-' }} · ID pemasok: {{ $snapshot['supplier_id'] ?? '-' }} · Total: Rp {{ number_format((float) ($snapshot['total_cost'] ?? 0), 2, ',', '.') }}</p>
+                    @if (!empty($snapshot['note'])) <p>Catatan: {{ $snapshot['note'] }}</p> @endif
+                    <ul class="list-disc pl-5">
+                        @foreach ($snapshot['items'] ?? [] as $oldItem)
+                            <li>{{ $oldItem['product_name'] ?? ('ID '.$oldItem['product_id']) }}: {{ $oldItem['quantity'] }} × Rp {{ number_format((float) $oldItem['unit_cost'], 2, ',', '.') }}</li>
+                        @endforeach
+                    </ul>
+                </details>
+            @endforeach
+        </section>
+    @endif
     <div class="grid gap-4 lg:grid-cols-3">
         <div class="rounded-xl bg-white p-4 shadow">
             <dl class="space-y-2 text-sm">
